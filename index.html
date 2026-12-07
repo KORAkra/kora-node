@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KORA (KRA) — Decentralized P2P Blockchain Node</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:#050a09;color:#e6f4f1;display:flex;justify-content:center;padding:14px}
+.app{width:100%;max-width:440px;display:flex;flex-direction:column;gap:12px}
+.pill{display:inline-block;padding:6px 16px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:.6px;background:rgba(0,255,157,.12);border:1px solid rgba(0,255,157,.35);color:#00ff9d}
+.card{background:#0b1413;border:1px solid #162926;border-radius:16px;padding:14px}
+.lbl{font-size:11px;font-weight:700;color:#8fa8a3;letter-spacing:.8px;text-transform:uppercase}
+.bal{font-size:36px;font-weight:900;color:#00ff9d;margin:4px 0 10px}
+.wbox{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#050a09;border:1px solid #1a332f;border-radius:10px;padding:8px 10px}
+.wtxt{font-family:monospace;font-size:11px;color:#00f2fe;word-break:break-all}
+.btn-cp{background:#0f2421;border:1px solid #00ff9d;color:#00ff9d;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer}
+.stats{display:flex;justify-content:space-between;margin-top:12px;padding-top:10px;border-top:1px solid #162926;font-size:12px;color:#8fa8a3}
+.stats b{color:#e6f4f1}
+.btn-m,.btn-stop{width:100%;margin-top:10px;padding:13px;border:none;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer}
+.btn-m{background:linear-gradient(90deg,#00ff9d,#00f2fe);color:#04110e}
+.btn-stop{background:#ff3b5c;color:#fff}
+.term{margin-top:10px;height:145px;overflow-y:auto;background:#030706;border:1px solid #132421;border-radius:10px;padding:8px;font-family:monospace;font-size:11px;line-height:1.5;color:#74c69d}
+input{width:100%;margin-top:8px;padding:11px;background:#050a09;border:1px solid #1a332f;border-radius:10px;color:#fff;font-size:13px}
+.note{font-size:11px;color:#8fa8a3;text-align:right;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px 0">
+    <div style="border-radius:50%;box-shadow:0 0 28px rgba(0,255,157,.22);line-height:0">
+      <svg width="96" height="96" viewBox="0 0 100 100"><defs><linearGradient id="kg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00f2fe"/><stop offset="100%" stop-color="#00ff9d"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="#070e0d"/><circle cx="50" cy="50" r="43" fill="none" stroke="url(#kg1)" stroke-width="2.6" stroke-dasharray="38 7"/><circle cx="50" cy="50" r="36" fill="none" stroke="url(#kg1)" stroke-width="2.6" stroke-dasharray="31 7"/><circle cx="50" cy="50" r="29" fill="none" stroke="url(#kg1)" stroke-width="2.6" stroke-dasharray="24 7"/><circle cx="50" cy="50" r="4.5" fill="url(#kg1)"/><path d="M36 33h6v13l12-13h7v7l-4-4-11 11 14 17h-7l-11-13v13h-6z" fill="none" stroke="url(#kg1)" stroke-width="2.2" stroke-linejoin="round"/></svg>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <svg width="46" height="46" viewBox="0 0 100 100"><defs><linearGradient id="kg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#00f2fe"/><stop offset="100%" stop-color="#00ff9d"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="#070e0d"/><circle cx="50" cy="50" r="43" fill="none" stroke="url(#kg2)" stroke-width="2.6" stroke-dasharray="38 7"/><circle cx="50" cy="50" r="36" fill="none" stroke="url(#kg2)" stroke-width="2.6" stroke-dasharray="31 7"/><circle cx="50" cy="50" r="29" fill="none" stroke="url(#kg2)" stroke-width="2.6" stroke-dasharray="24 7"/><circle cx="50" cy="50" r="4.5" fill="url(#kg2)"/><path d="M36 33h6v13l12-13h7v7l-4-4-11 11 14 17h-7l-11-13v13h-6z" fill="none" stroke="url(#kg2)" stroke-width="2.2" stroke-linejoin="round"/></svg>
+      <span style="font-size:32px;font-weight:900;letter-spacing:8px;color:#00f59b">ORA</span>
+    </div>
+    <div class="pill">● DECENTRALIZED P2P NETWORK ACTIVE</div>
+  </div>
+  <div class="card">
+    <div class="lbl">Your Network Balance</div>
+    <div class="bal" id="saldo">0.00 KRA</div>
+    <div class="wbox"><span class="wtxt" id="miWallet">Generating...</span><button class="btn-cp" onclick="copiarDir()">Copy</button></div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="btn-cp" style="flex:1;padding:8px" onclick="verSemilla()">🔑 View 12-Word Seed</button>
+      <button class="btn-cp" style="flex:1;padding:8px;border-color:#00f2fe;color:#00f2fe" onclick="importarSemilla()">📥 Import Wallet</button>
+    </div>
+    <div class="stats">
+      <span>Blocks: <b id="bloques">0</b></span>
+      <span>Difficulty: <b id="dif">1.00x</b></span>
+      <span>Pool: <b id="bote">0.00 KRA</b></span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="lbl">Continuous Miner Node (5 Min / Block)</div>
+    <button class="btn-m" id="btnMinar" onclick="alternarMineria()">⛏️ START CONTINUOUS MINING</button>
+    <div class="term" id="consola">Ready to mine on the KORA network...</div>
+  </div>
+  <div class="card">
+    <div class="lbl">Send KORA P2P</div>
+    <input id="dest" placeholder="Paste destination KORA_ address">
+    <input id="monto" type="number" step="any" placeholder="Amount to send (e.g. 10)">
+    <div class="note">Fair miner network fee: 0.5% per transfer</div>
+    <button class="btn-m" onclick="enviar()">💸 SEND KORA</button>
+  </div>
+  <div class="card">
+    <div class="lbl">🔍 KoraScan — Live Block Explorer</div>
+    <div class="term" id="scan" style="height:170px">No transactions yet...</div>
+  </div>
+</div>
+<div id="modalKora" style="display:none;position:fixed;inset:0;background:rgba(3,5,5,.88);backdrop-filter:blur(4px);z-index:99;align-items:center;justify-content:center;padding:16px">
+  <div class="card" style="width:100%;max-width:380px;border:1px solid #00ff9d;box-shadow:0 0 25px rgba(0,255,157,.2)">
+    <div class="lbl" id="mTit" style="color:#00f2fe;margin-bottom:8px"></div>
+    <div id="mBody"></div>
+    <div style="display:flex;gap:8px;margin-top:12px" id="mBtns"></div>
+  </div>
+</div>
+<script>
+const P=["sun","moon","net","gold","water","fire","earth","wind","sea","river","hill","valley","cloud","bolt","star","sky","forest","tree","flower","rock","lake","island","coast","sand","wave","breeze","light","shadow","peak","deep","north","south","east","west","cipher","key","gate","wheat","corn","coffee","honey","salt","stone","iron","copper","silver","jade","ruby","tiger","wolf","eagle","falcon","lion","bear","hound","cat","swift","dolphin","whale","ridge","summit","path","bridge","tower"];
+const hex=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("");
+const sha=async m=>hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(m)));
+function genSem(){let u=new Uint32Array(12);crypto.getRandomValues(u);return Array.from(u).map(x=>P[x%64]).join(" ")}
+let semilla=localStorage.getItem("kora_seed")||genSem();localStorage.setItem("kora_seed",semilla);
+let pub="",privKey=null,dir="",blq=0,prevH="0".repeat(64),target=BigInt("0x00007fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"),activo=false;
+async function derivarECDSA(s){
+  const P=0xFFFFFFFF00000001000000000000000000000000FFFFFFFFFFFFFFFFFFFFFFFFn,N=0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551n,inv=(a,m=P)=>{let r=1n,b=(a%m+m)%m,e=m-2n;while(e>0n){if(e&1n)r=r*b%m;b=b*b%m;e>>=1n}return r},add=(A,B)=>{if(!A)return B;if(!B)return A;let[x1,y1]=A,[x2,y2]=B;if(x1===x2&&(y1+y2)%P===0n)return null;let m=x1===x2?(3n*x1*x1-3n)*inv(2n*y1)%P:(y2-y1)*inv(x2-x1)%P;let x3=((m*m-x1-x2)%P+P)%P,y3=((m*(x1-x3)-y1)%P+P)%P;return[x3,y3]};
+  let R=null,A=[0x6B17D1F2E12C4247F8BCE6E563A440F277037D812DEB33A0F4A13945D898C296n,0x4FE342E2FE1A7F9B8EE7EB4A7C0F9E162BCE33576B315ECECBB6406837BF51F5n];
+  const sb=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("KORA_ECDSA_"+s)));
+  let d=BigInt("0x"+hex(sb))%(N-1n)+1n,k=d;while(k>0n){if(k&1n)R=add(R,A);A=add(A,A);k>>=1n}
+  const b64=v=>btoa(String.fromCharCode(...v.toString(16).padStart(64,"0").match(/../g).map(x=>parseInt(x,16)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=/g,"");
+  const jwk={kty:"EC",crv:"P-256",d:b64(d),x:b64(R[0]),y:b64(R[1])};
+  privKey=await crypto.subtle.importKey("jwk",jwk,{name:"ECDSA",namedCurve:"P-256"},true,["sign"]);
+  delete jwk.d;jwk.key_ops=["verify"];
+  const pubObj=await crypto.subtle.importKey("jwk",jwk,{name:"ECDSA",namedCurve:"P-256"},true,["verify"]);
+  pub=hex(await crypto.subtle.exportKey("spki",pubObj));
+}
+const log=t=>{const c=document.getElementById("consola");c.innerHTML+="<br>"+t;c.scrollTop=c.scrollHeight};
+const abrirModal=(tit,html,btns)=>{document.getElementById("mTit").innerText=tit;document.getElementById("mBody").innerHTML=html;document.getElementById("mBtns").innerHTML=btns;document.getElementById("modalKora").style.display="flex"};
+const cerrarModal=()=>document.getElementById("modalKora").style.display="none";
+const copiarDir=()=>{navigator.clipboard?.writeText(dir);abrirModal("✔ ADDRESS COPIED","<div class='term' style='height:auto;word-break:break-all;color:#00f2fe'>"+dir+"</div>","<button class='btn-m' onclick='cerrarModal()'>GOT IT</button>")};
+const verSemilla=()=>{navigator.clipboard?.writeText(semilla);abrirModal("🔑 SECRET SEED PHRASE (12 WORDS COPIED)","<div class='term' style='height:auto;font-size:13px;line-height:1.6;color:#00ff9d'>"+semilla+"</div><div class='note' style='text-align:left;margin-top:8px'>Store these 12 words safely. They are the only key to recover your KRA.</div>","<button class='btn-m' onclick='cerrarModal()'>DONE</button>")};
+function importarSemilla(){abrirModal("📥 RESTORE WALLET","<input id='impSeed' placeholder='Paste your 12 secret words'>","<button class='btn-stop' style='margin-top:0' onclick='cerrarModal()'>CANCEL</button><button class='btn-m' style='margin-top:0' onclick='ejecutarImport()'>RESTORE</button>")}
+async function ejecutarImport(){const s=document.getElementById("impSeed").value;if(s.trim().split(/\s+/).length!==12)return;semilla=s.trim().toLowerCase().replace(/\s+/g," ");localStorage.setItem("kora_seed",semilla);await cargarCartera(semilla);cerrarModal();log("🔑 Wallet restored")}
+const sync=s=>{blq=s.bloques;prevH=(s.cadena&&s.cadena.length)?s.cadena[s.cadena.length-1].h:"0".repeat(64);target=BigInt(s.target);document.getElementById("bloques").innerText=s.bloques;document.getElementById("dif").innerText=s.dif+"x";document.getElementById("bote").innerText=(s.bote||0).toFixed(2)+" KRA";document.getElementById("saldo").innerText=(s.saldos[dir]||0).toFixed(2)+" KRA";const sc=document.getElementById("scan");if(sc)sc.innerHTML=(s.cadena||[]).slice().reverse().map(b=>"<div style='padding:4px;border-bottom:1px solid #162926'><b>"+(b.t==="M"?"⛏️ Block #"+b.i:"💸 Transfer #"+b.i)+"</b> • "+Number(b.c).toFixed(2)+" KRA<br>"+b.r.slice(0,16)+"...<br><span style='color:#00f2fe;font-size:10px'>Hash: "+(b.h||"").slice(0,14)+"... | Merkle: "+(b.mrk||"").slice(0,10)+"...</span></div>").join("")||"No transactions yet..."};
+async function cargarCartera(s){await derivarECDSA(s);dir="KORA_"+(await sha(pub)).toUpperCase().slice(0,38);document.getElementById("miWallet").innerText=dir;fetch("/api/estado").then(r=>r.json()).then(sync)}
+cargarCartera(semilla);
+const ws=new WebSocket("ws://"+location.host);ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.tipo==="SYNC")sync(m.data)};
+function alternarMineria(){const b=document.getElementById("btnMinar");activo=!activo;b.className=activo?"btn-stop":"btn-m";b.innerText=activo?"⏹ STOP MINING":"⛏️ START CONTINUOUS MINING";if(activo)bucle();else log("⏸ Mining paused")}
+async function bucle(){while(activo){const st0=await fetch("/api/estado").then(r=>r.json());sync(st0);let n=0,h="";const mrk=await sha(dir+":"+blq);while(activo){n++;h=await sha(prevH+mrk+dir+n);if(n%500===0){log("Attempt #"+n+": "+h.slice(0,18)+"...");await new Promise(r=>setTimeout(r,15))}if(BigInt("0x"+h)<=target)break}if(!activo)break;const r=await fetch("/api/bloque",{method:"POST",body:JSON.stringify({t:"M",r:dir,nonce:n})}).then(x=>x.json());if(r.ok)log("<span style='color:#00ff9d'>✔ Block #"+r.bloque.i+" mined (+"+r.bloque.c.toFixed(2)+" KRA)</span>");await new Promise(r=>setTimeout(r,300))}}
+async function enviar(){const d=document.getElementById("dest").value.trim(),m=parseFloat(document.getElementById("monto").value);if(!d.startsWith("KORA_")||d.length<20||isNaN(m)||m<=0)return abrirModal("⚠️ INVALID INPUT","<div class='note' style='text-align:left'>Check the KORA_ address and amount.</div>","<button class='btn-m' onclick='cerrarModal()'>CLOSE</button>");const sig=hex(await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},privKey,new TextEncoder().encode(dir+d+m)));const r=await fetch("/api/bloque",{method:"POST",body:JSON.stringify({t:"E",e:dir,pub,r:d,c:m,sig})}).then(x=>x.json());if(r.ok){log("<span style='color:#ffcf56'>💸 Sent "+m+" KRA (ECDSA Signed)</span>");document.getElementById("monto").value=""}else abrirModal("⚠️ TRANSFER ERROR","<div class='note' style='text-align:left'>Insufficient balance (includes 0.5% fee) or invalid signature.</div>","<button class='btn-m' onclick='cerrarModal()'>CLOSE</button>")}
+</script></body></html>
