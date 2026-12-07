@@ -204,7 +204,7 @@ wss.on("connection", w => {
 
 const savedPeers = fs.existsSync(PEERS_DB) ? JSON.parse(fs.readFileSync(PEERS_DB, "utf8")) : [];
 const envPeers = (process.env.KORA_PEERS || "").split(",").map(x => x.trim()).filter(Boolean);
-[...savedPeers, ...envPeers, ...process.argv.slice(2)].forEach(u => conectarPeer(u, true));
+["wss://kora-node.onrender.com", ...savedPeers, ...envPeers, ...process.argv.slice(2)].forEach(u => conectarPeer(u, true));
 process.on("SIGINT", () => { guardar(); process.exit(0); });
 process.on("SIGTERM", () => { guardar(); process.exit(0); });
 srv.listen(process.env.PORT || 3000, "0.0.0.0", () => console.log("KORA v3.1 HARDENED NODE ACTIVE"));
