@@ -6,7 +6,7 @@ const CHAIN_ID = "KORA-MAINNET-V4", UNIT = 100000000n, MAX = 10500000n * UNIT, M
 const HALV = 105000, EPOCH = 1008, OBJ = 300000, DB = "./blocks.ndjson", PEERS_DB = "./peers.json";
 const TBASE = BigInt("0x000000a600000000000000000000000000000000000000000000000000000000"), MAX256 = 1n << 256n;
 const RE_DIR = /^KORA_[0-9A-F]{38}$/, RE_HEX64 = /^[0-9a-f]{64}$/, RE_UINT = /^(0|[1-9]\d*)$/;
-const MAX_TXS = 200, MAX_POOL = 500, MAX_PEERS = 25, MAX_INBOUND = 50, MAX_BODY = 131072, MAX_WS = 16 * 1024 * 1024;
+const MAX_TXS = 200, MAX_POOL = 500, MAX_PEERS = 25, MAX_INBOUND = 50, MAX_BODY = 524288, MAX_WS = 16 * 1024 * 1024;
 const ALLOW_LAN = process.env.KORA_ALLOW_PRIVATE_PEERS === "1";
 
 let cadena = fs.existsSync(DB) ? fs.readFileSync(DB, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l)) : [];
@@ -95,7 +95,7 @@ function validar(cad) {
     txFlat.push({ i: b.i, t: "M", r: b.r, c: Number(b.c) / 1e8, h: b.h, mrk: b.mrk });
     b.txs.forEach(tx => txFlat.push({ i: b.i, t: "E", r: tx.r, c: Number(tx.c) / 1e8, h: tx.id, mrk: b.mrk }));
   });
-  return { chainId: CHAIN_ID, bloques: cad.length, prevHash: prev, target: "0x" + t.toString(16), dif: (Number((TBASE * 100n) / t) / 100).toFixed(2), bote: 0, emitidas: Number(em) / 1e8, saldos: sNum, saldosBig: sBig, nonces, mempool: [], peersCount: peers.size, work: work.toString(), cadena: txFlat.slice(-100) };
+  return { chainId: CHAIN_ID, bloques: cad.length, prevHash: prev, target: "0x" + t.toString(16), dif: (Number((TBASE * 100n) / t) / 100).toFixed(2), bote: 0, emitidas: Number(em) / 1e8, emitidasBig: em, saldos: sNum, saldosBig: sBig, nonces, mempool: [], peersCount: peers.size, work: work.toString(), cadena: txFlat.slice(-100) };
 }
 
 function validarBloqueNuevo(nb) {
@@ -114,7 +114,7 @@ function validarBloqueNuevo(nb) {
     const vt = res.ok; vistos.add(vt.id);
     s[vt.e] -= (vt.c + vt.f); s[vt.r] = (s[vt.r] || 0n) + vt.c; nonces[vt.e] = vt.nonce + 1; fees += vt.f;
   }
-  const hv = Math.floor(st.bloques / HALV), em = BigInt(Math.round(st.emitidas * 1e8));
+  const hv = Math.floor(st.bloques / HALV), em = cacheEst.emitidasBig || 0n;
   let p = (hv >= 64 || em >= MAX) ? 0n : ((50n * UNIT) >> BigInt(hv)); if (em + p > MAX) p = MAX - em;
   if (!RE_UINT.test(String(nb.c)) || BigInt(nb.c) !== p + fees) return null;
   const h = hashBloque(nb.i, nb.prev, nb.mrk, nb.r, nb.c, nb.ts, nb.nonce);
@@ -134,7 +134,7 @@ function validarBloqueNuevo(nb) {
   for (const k in s) sNum[k] = Number(s[k]) / 1e8;
   txFlat.push({ i: nb.i, t: "M", r: nb.r, c: Number(nb.c) / 1e8, h: nb.h, mrk: nb.mrk });
   nb.txs.forEach(tx => txFlat.push({ i: nb.i, t: "E", r: tx.r, c: Number(tx.c) / 1e8, h: tx.id, mrk: nb.mrk }));
-  return { chainId: CHAIN_ID, bloques: nextLen, prevHash: nb.h, target: "0x" + t.toString(16), dif: (Number((TBASE * 100n) / t) / 100).toFixed(2), bote: 0, emitidas: Number(newEm) / 1e8, saldos: sNum, saldosBig: s, nonces, mempool: [], peersCount: peers.size, work: newWork.toString(), cadena: txFlat.slice(-100) };
+  return { chainId: CHAIN_ID, bloques: nextLen, prevHash: nb.h, target: "0x" + t.toString(16), dif: (Number((TBASE * 100n) / t) / 100).toFixed(2), bote: 0, emitidas: Number(newEm) / 1e8, emitidasBig: newEm, saldos: sNum, saldosBig: s, nonces, mempool: [], peersCount: peers.size, work: newWork.toString(), cadena: txFlat.slice(-100) };
 }
 const reconciliar = () => {
   const c = new Set();
@@ -154,9 +154,9 @@ const estado = () => {
     if (!chk) { console.error("[FATAL] blocks.ndjson corrupto."); process.exit(1); }
     cacheEst = chk;
   }
-  if (!cacheEst) cacheEst = { chainId: CHAIN_ID, bloques: 0, prevHash: "0".repeat(64), target: "0x" + TBASE.toString(16), dif: "1.00", bote: 0, emitidas: 0, saldos: {}, saldosBig: {}, nonces: {}, mempool: [], peersCount: peers.size, work: "0", cadena: [] };
+  if (!cacheEst) cacheEst = { chainId: CHAIN_ID, bloques: 0, prevHash: "0".repeat(64), target: "0x" + TBASE.toString(16), dif: "1.00", bote: 0, emitidas: 0, emitidasBig: 0n, saldos: {}, saldosBig: {}, nonces: {}, mempool: [], peersCount: peers.size, work: "0", cadena: [] };
   const pub = { ...cacheEst, peersCount: peers.size, mempool, bote: Number(mempool.reduce((a, x) => a + BigInt(x.f), 0n)) / 1e8 };
-  delete pub.saldosBig; return pub;
+  delete pub.saldosBig; delete pub.emitidasBig; pub.emitidasRaw = (cacheEst.emitidasBig || 0n).toString(); return pub;
 };
 
 const jsonRes = (r, code, obj) => { r.writeHead(code, { "Content-Type": "application/json" }); r.end(JSON.stringify(obj)); };
@@ -187,7 +187,7 @@ const srv = http.createServer((q, r) => { const ip = q.socket.remoteAddress || "
     if (!b || !RE_DIR.test(b.r) || !Number.isInteger(b.ts)) return jsonRes(r, 400, { ok: false, code: "INVALID_BLOCK_FIELDS" });
     const st = estado(), idx = st.bloques + 1, prev = st.prevHash;
     const txs = Array.isArray(b.txs) ? b.txs.slice(0, MAX_TXS) : [], mrk = merkle(txs);
-    const hv = Math.floor(st.bloques / HALV), em = BigInt(Math.round(st.emitidas * 1e8));
+    const hv = Math.floor(st.bloques / HALV), em = cacheEst.emitidasBig || 0n;
     let p = (hv >= 64 || em >= MAX) ? 0n : ((50n * UNIT) >> BigInt(hv)); if (em + p > MAX) p = MAX - em;
     const fees = txs.reduce((a, x) => a + (RE_UINT.test(String(x.f)) ? BigInt(x.f) : 0n), 0n);
     const cStr = (p + fees).toString(), h = hashBloque(idx, prev, mrk, b.r, cStr, b.ts, b.nonce);
@@ -227,7 +227,7 @@ function syncRemoto(d, ws) {
     const res = validarTxDetallada(d.tx, sTemp, nTemp);
     if (res.ok) { const vt = res.ok, clean = { id: vt.id, e: vt.e, pub: vt.pub, r: vt.r, c: vt.c.toString(), f: vt.f.toString(), nonce: vt.nonce, sig: vt.sig }; mempool.push(clean); bc({ tipo: "TX", chainId: CHAIN_ID, tx: clean }); }
   }
-  if (d.tipo === "HEAD" && d.work && BigInt(d.work) > BigInt(st.work)) {
+  if (d.tipo === "HEAD" && RE_UINT.test(String(d.work)) && BigInt(d.work) > BigInt(st.work)) {
     const desde = Math.max(1, cadena.length - 10);
     if (ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: desde }));
   }
@@ -237,10 +237,13 @@ function syncRemoto(d, ws) {
   }
   if (d.tipo === "BLOCKS" && Array.isArray(d.blocks) && d.blocks.length && Number.isInteger(d.from)) {
     const base = cadena.slice(0, d.from - 1);
+    const huerfanos = cadena.slice(d.from - 1);
     const candidata = [...base, ...d.blocks];
-    const v = validar(candidata);
+    const esAppend = d.from === cadena.length + 1 && d.blocks.length === 1;
+    const v = esAppend ? validarBloqueNuevo(d.blocks[0]) : validar(candidata);
     if (v && BigInt(v.work) > BigInt(st.work)) { if (ws) ws._reorgTries = 0;
-      const esAppend = d.from === cadena.length + 1 && d.blocks.length === 1;
+      const idsNuevos = new Set(d.blocks.flatMap(b => b.txs.map(t => t.id)));
+      huerfanos.forEach(b => b.txs.forEach(t => { if (!idsNuevos.has(t.id) && !mempool.some(m => m.id === t.id) && mempool.length < MAX_POOL) mempool.push(t); }));
       cadena = candidata; cacheEst = v; reconciliar();
       if (esAppend) appendBloque(d.blocks[0]); else reescribirDB();
       if (cadena.length < (d.total || 0) && ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: cadena.length + 1 }));
