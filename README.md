@@ -1,13 +1,13 @@
 # KORA (KRA) — Decentralized Layer 1 P2P Blockchain
 
-**KORA (KRA)** es una blockchain de Capa 1 descentralizada, ligera y de código abierto (`KORA-MAINNET-V3`) que cuenta con minería SHA-256 Proof-of-Work inclusiva (vía terminal o navegador), criptografía asimétrica **ECDSA P-256** y ajuste de dificultad reactivo bloque a bloque.
+**KORA (KRA)** es una blockchain de Capa 1 descentralizada, ligera y de código abierto (`KORA-MAINNET-V4`) que cuenta con minería SHA-256 Proof-of-Work inclusiva (vía terminal o navegador), criptografía asimétrica **ECDSA P-256** y ajuste de dificultad reactivo bloque a bloque.
 
 ## Especificaciones Clave del Protocolo
 
 | Parámetro | Valor |
 | :--- | :--- |
 | **Nombre / Ticker** | **KORA (KRA)** |
-| **Chain ID** | `KORA-MAINNET-V3` |
+| **Chain ID** | `KORA-MAINNET-V4` |
 | **Suministro Máximo** | **10,500,000 KRA** |
 | **Recompensa Inicial de Bloque** | **50 KRA** |
 | **Tiempo de Bloque Objetivo** | **5 minutos** (`300,000 ms`) |
@@ -47,7 +47,7 @@ KORA_ALLOW_PRIVATE_PEERS=1 node nodo.js ws://IP_LOCAL_DEL_PAR:3000
 ```
 
 ## Arquitectura y Licencia
-- **`nodo.js`**: Servidor de nodo P2P, validador `KORA-MAINNET-V3`, reconciliador de Mempool y sincronización WebSocket Gossip.
+- **`nodo.js`**: Servidor de nodo P2P, validador `KORA-MAINNET-V4`, reconciliador de Mempool y sincronización WebSocket Gossip.
 - **`bin/miner.js`**: Minero SHA-256 Proof-of-Work para Node.js con telemetría de hashrate (`H/s`).
 - **`index.html`**: Monedero web no custodio, minero en navegador y explorador **KoraScan**.
 - **Licencia**: Bajo **MIT License** (consulta [LICENSE](LICENSE) para más detalles).
