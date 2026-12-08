@@ -24,7 +24,8 @@
 
 ### 1. Instalación y Lanzamiento
 ```bash
-git clone https://github.com
+git clone https://github.com/KORAkra/kora-node.git
+
 cd kora-node
 npm install
 node nodo.js
