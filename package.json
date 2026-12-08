@@ -2,6 +2,11 @@
   "name": "kora-nodo",
   "version": "1.0.0",
   "main": "nodo.js",
-  "scripts": { "start": "node nodo.js" },
-  "dependencies": { "ws": "^8.18.0" }
+  "scripts": {
+    "start": "node nodo.js",
+    "mine": "node bin/miner.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
 }
