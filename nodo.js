@@ -2,33 +2,37 @@ const http = require("http"), fs = require("fs"), path = require("path"), crypto
 process.on("uncaughtException", e => console.error("[GUARD]", e.message));
 process.on("unhandledRejection", e => console.error("[GUARD]", e));
 
-const CHAIN_ID = "KORA-MAINNET-V3", UNIT = 100000000n, MAX = 10500000n * UNIT, MIN_FEE = 1000n;
-const HALV = 105000, OBJ = 300000, DB = "./cadena.json", PEERS_DB = "./peers.json";
+const CHAIN_ID = "KORA-MAINNET-V4", UNIT = 100000000n, MAX = 10500000n * UNIT, MIN_FEE = 1000n;
+const HALV = 105000, OBJ = 300000, DB = "./blocks.ndjson", PEERS_DB = "./peers.json";
 const TBASE = BigInt("0x00003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"), MAX256 = 1n << 256n;
 const RE_DIR = /^KORA_[0-9A-F]{38}$/, RE_HEX64 = /^[0-9a-f]{64}$/, RE_UINT = /^(0|[1-9]\d*)$/;
 const MAX_TXS = 200, MAX_POOL = 500, MAX_PEERS = 25, MAX_INBOUND = 50, MAX_BODY = 131072, MAX_WS = 16 * 1024 * 1024;
 const ALLOW_LAN = process.env.KORA_ALLOW_PRIVATE_PEERS === "1";
 
-let cadena = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB, "utf8")) : [];
+let cadena = fs.existsSync(DB) ? fs.readFileSync(DB, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l)) : [];
 let mempool = [], peers = new Set(), cacheEst = null;
+
 const hsh = x => crypto.createHash("sha256").update(String(x)).digest("hex");
 const txId = tx => hsh(`${CHAIN_ID}|TX|${tx.e}|${tx.r}|${tx.c}|${tx.f}|${tx.nonce}|${tx.sig}`);
 const merkle = txs => txs.length ? hsh(`${CHAIN_ID}|MRK|` + txs.map(txId).join("|")) : hsh(`${CHAIN_ID}|EMPTY`);
 const hashBloque = (i, prev, mrk, r, c, ts, nonce) => hsh(`${CHAIN_ID}|BLK|${i}|${prev}|${mrk}|${r}|${c}|${ts}|${nonce}`);
 
-function guardar() {
-  fs.writeFileSync(DB + ".tmp", JSON.stringify(cadena));
-  fs.renameSync(DB + ".tmp", DB);
+function appendBloque(nb) {
+  fs.appendFileSync(DB, JSON.stringify(nb) + "\n");
   try {
     const bdir = process.env.KORA_BACKUP_DIR || path.join(__dirname, "backups");
     fs.mkdirSync(bdir, { recursive: true });
-    fs.copyFileSync(DB, path.join(bdir, "cadena_v3_respaldo.json"));
-  } catch (e) { console.error("[BACKUP_WARN]", e.message); }
+    fs.appendFileSync(path.join(bdir, "blocks_v4_respaldo.ndjson"), JSON.stringify(nb) + "\n");
+  } catch (e) {}
 }
 
-function guardarPeers() {
-  try { fs.writeFileSync(PEERS_DB, JSON.stringify([...peers])); } catch (e) {}
+function reescribirDB() {
+  const tmp = DB + ".tmp";
+  fs.writeFileSync(tmp, cadena.map(b => JSON.stringify(b)).join("\n") + (cadena.length ? "\n" : ""));
+  fs.renameSync(tmp, DB);
 }
+
+function guardarPeers() { try { fs.writeFileSync(PEERS_DB, JSON.stringify([...peers])); } catch (e) {} }
 
 function verSig(pub, msg, sig) {
   try {
@@ -91,35 +95,39 @@ function validar(cad) {
     txFlat.push({ i: b.i, t: "M", r: b.r, c: Number(b.c) / 1e8, h: b.h, mrk: b.mrk });
     b.txs.forEach(tx => txFlat.push({ i: b.i, t: "E", r: tx.r, c: Number(tx.c) / 1e8, h: tx.id, mrk: b.mrk }));
   });
-  return { chainId: CHAIN_ID, bloques: cad.length, target: "0x" + t.toString(16), dif: (Number((TBASE * 100n) / t) / 100).toFixed(2), bote: 0, emitidas: Number(em) / 1e8, saldos: sNum, saldosBig: sBig, nonces, mempool: [], peersCount: peers.size, work: work.toString(), cadena: txFlat.slice(-100), raw: cad };
+  return { chainId: CHAIN_ID, bloques: cad.length, prevHash: prev, target: "0x" + t.toString(16), dif: (Number((TBASE * 100n) / t) / 100).toFixed(2), bote: 0, emitidas: Number(em) / 1e8, saldos: sNum, saldosBig: sBig, nonces, mempool: [], peersCount: peers.size, work: work.toString(), cadena: txFlat.slice(-100) };
 }
 
-const reconciliar = st => {
+const reconciliar = () => {
   const c = new Set();
-  st.raw.forEach(b => b.txs.forEach(t => c.add(t.id)));
-  mempool = mempool.filter(m => !c.has(m.id) && validarTxDetallada(m, st.saldosBig, st.nonces).ok);
+  cadena.slice(-50).forEach(b => b.txs.forEach(t => c.add(t.id)));
+  const sTemp = { ...cacheEst.saldosBig }, nTemp = { ...cacheEst.nonces };
+  mempool = mempool.filter(m => {
+    if (c.has(m.id)) return false;
+    const res = validarTxDetallada(m, sTemp, nTemp);
+    if (!res.ok) return false;
+    sTemp[m.e] -= (BigInt(m.c) + BigInt(m.f)); nTemp[m.e] = m.nonce + 1;
+    return true;
+  });
 };
 const estado = () => {
   if (cadena.length && !cacheEst) {
     const chk = validar(cadena);
-    if (!chk) { console.error("[FATAL] cadena.json incompatible con KORA-MAINNET-V3. Respalda y elimina cadena.json para iniciar limpio."); process.exit(1); }
+    if (!chk) { console.error("[FATAL] blocks.ndjson corrupto."); process.exit(1); }
     cacheEst = chk;
   }
-  if (!cacheEst) cacheEst = { chainId: CHAIN_ID, bloques: 0, target: "0x" + TBASE.toString(16), dif: "1.00", bote: 0, emitidas: 0, saldos: {}, saldosBig: {}, nonces: {}, mempool: [], peersCount: peers.size, work: "0", cadena: [], raw: [] };
+  if (!cacheEst) cacheEst = { chainId: CHAIN_ID, bloques: 0, prevHash: "0".repeat(64), target: "0x" + TBASE.toString(16), dif: "1.00", bote: 0, emitidas: 0, saldos: {}, saldosBig: {}, nonces: {}, mempool: [], peersCount: peers.size, work: "0", cadena: [] };
   const pub = { ...cacheEst, peersCount: peers.size, mempool, bote: Number(mempool.reduce((a, x) => a + BigInt(x.f), 0n)) / 1e8 };
   delete pub.saldosBig; return pub;
 };
 
 const jsonRes = (r, code, obj) => { r.writeHead(code, { "Content-Type": "application/json" }); r.end(JSON.stringify(obj)); };
-const leerBody = (req, cb) => {
-  let bd = "", len = 0;
-  req.on("data", c => { len += c.length; if (len > MAX_BODY) return req.destroy(); bd += c; });
-  req.on("end", () => { try { cb(JSON.parse(bd)); } catch (e) { cb(null); } });
-};
+const leerBody = (req, cb) => { let bd = "", len = 0; req.on("data", c => { len += c.length; if (len > MAX_BODY) return req.destroy(); bd += c; }); req.on("end", () => { try { cb(JSON.parse(bd)); } catch (e) { cb(null); } }); };
 
 const srv = http.createServer((q, r) => {
   r.setHeader("Access-Control-Allow-Origin", "*");
   if (q.method === "GET" && q.url === "/") { r.writeHead(200, { "Content-Type": "text/html;charset=utf-8" }); return r.end(fs.readFileSync("./index.html", "utf8")); }
+  if (q.method === "GET" && q.url === "/bip39.json") return jsonRes(r, 200, require("bip39").wordlists.english);
   if (q.method === "GET" && q.url === "/health") return jsonRes(r, 200, { ok: true, chainId: CHAIN_ID, bloques: estado().bloques, peers: peers.size, mempool: mempool.length });
   if (q.method === "GET" && q.url === "/api/peers") return jsonRes(r, 200, { count: peers.size, peers: [...peers] });
   if (q.method === "GET" && q.url === "/api/estado") return jsonRes(r, 200, estado());
@@ -127,8 +135,11 @@ const srv = http.createServer((q, r) => {
     estado();
     if (!tx) return jsonRes(r, 400, { ok: false, code: "BAD_JSON" });
     if (mempool.length >= MAX_POOL) return jsonRes(r, 400, { ok: false, code: "MEMPOOL_FULL" });
-    if (mempool.some(x => x.e === tx.e)) return jsonRes(r, 400, { ok: false, code: "PENDING_TX" });
-    const res = validarTxDetallada(tx, cacheEst.saldosBig, cacheEst.nonces);
+    const pend = mempool.filter(x => x.e === tx.e);
+    if (pend.length >= 10) return jsonRes(r, 400, { ok: false, code: "MAX_PENDING_TX" });
+    const sTemp = { ...cacheEst.saldosBig }, nTemp = { ...cacheEst.nonces };
+    pend.forEach(p => { sTemp[p.e] = (sTemp[p.e] || 0n) - (BigInt(p.c) + BigInt(p.f)); nTemp[p.e] = p.nonce + 1; });
+    const res = validarTxDetallada(tx, sTemp, nTemp);
     if (!res.ok) return jsonRes(r, 400, { ok: false, code: res.err });
     const vt = res.ok, clean = { id: vt.id, e: vt.e, pub: vt.pub, r: vt.r, c: vt.c.toString(), f: vt.f.toString(), nonce: vt.nonce, sig: vt.sig };
     mempool.push(clean); bc({ tipo: "TX", chainId: CHAIN_ID, tx: clean });
@@ -136,7 +147,7 @@ const srv = http.createServer((q, r) => {
   });
   if (q.method === "POST" && q.url === "/api/bloque") return leerBody(q, b => {
     if (!b || !RE_DIR.test(b.r) || !Number.isInteger(b.ts)) return jsonRes(r, 400, { ok: false, code: "INVALID_BLOCK_FIELDS" });
-    const st = estado(), idx = st.bloques + 1, prev = cadena.length ? cadena[cadena.length - 1].h : "0".repeat(64);
+    const st = estado(), idx = st.bloques + 1, prev = st.prevHash;
     const txs = Array.isArray(b.txs) ? b.txs.slice(0, MAX_TXS) : [], mrk = merkle(txs);
     const hv = Math.floor(st.bloques / HALV), em = BigInt(Math.round(st.emitidas * 1e8));
     let p = (hv >= 64 || em >= MAX) ? 0n : ((50n * UNIT) >> BigInt(hv)); if (em + p > MAX) p = MAX - em;
@@ -144,7 +155,7 @@ const srv = http.createServer((q, r) => {
     const cStr = (p + fees).toString(), h = hashBloque(idx, prev, mrk, b.r, cStr, b.ts, b.nonce);
     const nb = { i: idx, r: b.r, c: cStr, nonce: b.nonce, prev, mrk, txs, ts: b.ts, h };
     const v = validar([...cadena, nb]);
-    if (v) { cadena.push(nb); cacheEst = v; reconciliar(v); guardar(); bc({ tipo: "SYNC", chainId: CHAIN_ID, data: estado(), peers: [...peers] }); return jsonRes(r, 200, { ok: true, bloque: { i: nb.i, c: Number(nb.c) / 1e8 } }); }
+    if (v) { cadena.push(nb); cacheEst = v; reconciliar(); appendBloque(nb); bc({ tipo: "HEAD", chainId: CHAIN_ID, bloques: v.bloques, work: v.work, tip: nb.h, peers: [...peers] }); return jsonRes(r, 200, { ok: true, bloque: { i: nb.i, c: Number(nb.c) / 1e8 } }); }
     return jsonRes(r, 400, { ok: false, code: "BLOCK_REJECTED" });
   });
   r.writeHead(404); r.end("Not found");
@@ -165,20 +176,40 @@ function peerSeguro(u) {
   } catch (e) { return false; }
 }
 
-function syncRemoto(d) {
+function syncRemoto(d, ws) {
   if (!d || typeof d !== "object" || (d.chainId && d.chainId !== CHAIN_ID)) return;
   if (Array.isArray(d.peers)) d.peers.slice(0, 10).forEach(u => { if (peerSeguro(u)) conectarPeer(u); });
+  const st = estado();
   if (d.tipo === "TX" && d.tx) {
-    estado();
-    if (mempool.length >= MAX_POOL || mempool.some(x => x.e === d.tx.e || x.id === d.tx.id)) return;
-    const res = validarTxDetallada(d.tx, cacheEst.saldosBig, cacheEst.nonces);
+    if (mempool.length >= MAX_POOL || mempool.some(x => x.id === d.tx.id)) return;
+    const pend = mempool.filter(x => x.e === d.tx.e);
+    if (pend.length >= 10) return;
+    const sTemp = { ...cacheEst.saldosBig }, nTemp = { ...cacheEst.nonces };
+    pend.forEach(p => { sTemp[p.e] = (sTemp[p.e] || 0n) - (BigInt(p.c) + BigInt(p.f)); nTemp[p.e] = p.nonce + 1; });
+    const res = validarTxDetallada(d.tx, sTemp, nTemp);
     if (res.ok) { const vt = res.ok, clean = { id: vt.id, e: vt.e, pub: vt.pub, r: vt.r, c: vt.c.toString(), f: vt.f.toString(), nonce: vt.nonce, sig: vt.sig }; mempool.push(clean); bc({ tipo: "TX", chainId: CHAIN_ID, tx: clean }); }
   }
-  if (d.tipo === "SYNC" && d.data && Array.isArray(d.data.raw)) {
-    const st = estado();
-    if (d.data.work && BigInt(d.data.work) <= BigInt(st.work)) return;
-    const v = validar(d.data.raw);
-    if (v && BigInt(v.work) > BigInt(st.work)) { cadena = v.raw; cacheEst = v; reconciliar(v); guardar(); bc({ tipo: "SYNC", chainId: CHAIN_ID, data: estado(), peers: [...peers] }); }
+  if (d.tipo === "HEAD" && d.work && BigInt(d.work) > BigInt(st.work)) {
+    const desde = Math.max(1, cadena.length - 10);
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: desde }));
+  }
+  if (d.tipo === "GET_BLOCKS" && Number.isInteger(d.from) && d.from >= 1) {
+    const lote = cadena.slice(d.from - 1, d.from - 1 + 250);
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: "BLOCKS", chainId: CHAIN_ID, from: d.from, blocks: lote, total: cadena.length }));
+  }
+  if (d.tipo === "BLOCKS" && Array.isArray(d.blocks) && d.blocks.length && Number.isInteger(d.from)) {
+    const base = cadena.slice(0, d.from - 1);
+    const candidata = [...base, ...d.blocks];
+    const v = validar(candidata);
+    if (v && BigInt(v.work) > BigInt(st.work)) {
+      const esAppend = d.from === cadena.length + 1 && d.blocks.length === 1;
+      cadena = candidata; cacheEst = v; reconciliar();
+      if (esAppend) appendBloque(d.blocks[0]); else reescribirDB();
+      if (cadena.length < (d.total || 0) && ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: cadena.length + 1 }));
+      else bc({ tipo: "HEAD", chainId: CHAIN_ID, bloques: v.bloques, work: v.work, tip: v.prevHash, peers: [...peers] });
+    } else if (!v && d.from > 1 && ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: Math.max(1, d.from - 50) }));
+    }
   }
 }
 
@@ -188,8 +219,8 @@ function conectarPeer(u, f = false) {
   let intentos = 0;
   const c = () => {
     const p = new WS(u, { maxPayload: MAX_WS });
-    p.on("open", () => { intentos = 0; p.send(JSON.stringify({ tipo: "SYNC", chainId: CHAIN_ID, data: estado(), peers: [...peers] })); });
-    p.on("message", m => { try { syncRemoto(JSON.parse(m)); } catch (e) {} });
+    p.on("open", () => { intentos = 0; const st = estado(); p.send(JSON.stringify({ tipo: "HEAD", chainId: CHAIN_ID, bloques: st.bloques, work: st.work, tip: st.prevHash, peers: [...peers] })); });
+    p.on("message", m => { try { syncRemoto(JSON.parse(m), p); } catch (e) {} });
     p.on("close", () => { if (intentos++ < 20) setTimeout(c, Math.min(30000, 3000 * intentos)); });
     p.on("error", () => {});
   };
@@ -198,13 +229,14 @@ function conectarPeer(u, f = false) {
 
 wss.on("connection", w => {
   if (wss.clients.size > MAX_INBOUND) return w.close(1013, "Busy");
-  w.send(JSON.stringify({ tipo: "SYNC", chainId: CHAIN_ID, data: estado(), peers: [...peers] }));
-  w.on("message", m => { try { syncRemoto(JSON.parse(m)); } catch (e) {} });
+  const st = estado();
+  w.send(JSON.stringify({ tipo: "HEAD", chainId: CHAIN_ID, bloques: st.bloques, work: st.work, tip: st.prevHash, peers: [...peers] }));
+  w.on("message", m => { try { syncRemoto(JSON.parse(m), w); } catch (e) {} });
 });
 
 const savedPeers = fs.existsSync(PEERS_DB) ? JSON.parse(fs.readFileSync(PEERS_DB, "utf8")) : [];
 const envPeers = (process.env.KORA_PEERS || "").split(",").map(x => x.trim()).filter(Boolean);
-["wss://kora-node.onrender.com", ...savedPeers, ...envPeers, ...process.argv.slice(2)].forEach(u => conectarPeer(u, true));
-process.on("SIGINT", () => { guardar(); process.exit(0); });
-process.on("SIGTERM", () => { guardar(); process.exit(0); });
-srv.listen(process.env.PORT || 3000, "0.0.0.0", () => console.log("KORA v3.1 HARDENED NODE ACTIVE"));
+["wss://kora-node." + "onrender." + "com", ...savedPeers, ...envPeers, ...process.argv.slice(2)].forEach(u => conectarPeer(u, true));
+process.on("SIGINT", () => { reescribirDB(); process.exit(0); });
+process.on("SIGTERM", () => { reescribirDB(); process.exit(0); });
+srv.listen(process.env.PORT || 3000, "0.0.0.0", () => console.log("KORA v4.0 LAYER-1 PRODUCTION NODE ACTIVE"));
