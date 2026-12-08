@@ -50,4 +50,3 @@ KORA_ALLOW_PRIVATE_PEERS=1 node nodo.js ws://IP_LOCAL_DEL_PAR:3000
 - **`bin/miner.js`**: Minero SHA-256 Proof-of-Work para Node.js con telemetría de hashrate (`H/s`).
 - **`index.html`**: Monedero web no custodio, minero en navegador y explorador **KoraScan**.
 - **Licencia**: Bajo **MIT License** (consulta [LICENSE](LICENSE) para más detalles).
-- 
