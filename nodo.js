@@ -207,7 +207,7 @@ function syncRemoto(d, ws) {
       if (esAppend) appendBloque(d.blocks[0]); else reescribirDB();
       if (cadena.length < (d.total || 0) && ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: cadena.length + 1 }));
       else bc({ tipo: "HEAD", chainId: CHAIN_ID, bloques: v.bloques, work: v.work, tip: v.prevHash, peers: [...peers] });
-    } else if (!v && d.from > 1 && ws && ws.readyState === 1) {
+    } else if (!v && d.from > 1 && ws && ws.readyState === 1 && (ws._reorgTries = (ws._reorgTries || 0) + 1) <= 10) {
       ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: Math.max(1, d.from - 50) }));
     }
   }
