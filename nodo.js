@@ -201,7 +201,7 @@ function syncRemoto(d, ws) {
     const base = cadena.slice(0, d.from - 1);
     const candidata = [...base, ...d.blocks];
     const v = validar(candidata);
-    if (v && BigInt(v.work) > BigInt(st.work)) {
+    if (v && BigInt(v.work) > BigInt(st.work)) { if (ws) ws._reorgTries = 0;
       const esAppend = d.from === cadena.length + 1 && d.blocks.length === 1;
       cadena = candidata; cacheEst = v; reconciliar();
       if (esAppend) appendBloque(d.blocks[0]); else reescribirDB();
