@@ -105,7 +105,7 @@ input{width:100%;margin-top:8px;padding:11px;background:#050a09;border:1px solid
   </div>
 </div>
 <script>
-const P=["sun","moon","net","gold","water","fire","earth","wind","sea","river","hill","valley","cloud","bolt","star","sky","forest","tree","flower","rock","lake","island","coast","sand","wave","breeze","light","shadow","peak","deep","north","south","east","west","cipher","key","gate","wheat","corn","coffee","honey","salt","stone","iron","copper","silver","jade","ruby","tiger","wolf","eagle","falcon","lion","bear","hound","cat","swift","dolphin","whale","ridge","summit","path","bridge","tower"];
+let P=[];
 const hex=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("");
 const sha=async m=>hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(m)));
 function genSem(){let u=new Uint32Array(12);crypto.getRandomValues(u);return Array.from(u).map(x=>P[x%64]).join(" ")}
