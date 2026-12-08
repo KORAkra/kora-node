@@ -18,7 +18,6 @@ async function minar() {
       const st = await fetch(`${NODE}/api/estado`).then(r => r.json());
       const blq = st.bloques, idx = blq + 1, ts = Date.now(), txs = (st.mempool || []).slice(0, 200);
       const prevH = st.prevHash || "0".repeat(64);
-      
       const target = BigInt(st.target);
       const mrk = txs.length ? hsh(`${CID}|MRK|` + txs.map(txId).join("|")) : hsh(`${CID}|EMPTY`);
       const hv = Math.floor(blq / 105000), em = BigInt(Math.round((st.emitidas || 0) * 1e8));
@@ -55,4 +54,3 @@ async function minar() {
   }
 }
 minar();
-            
