@@ -10,7 +10,7 @@ const MAX_TXS = 200, MAX_POOL = 500, MAX_PEERS = 25, MAX_INBOUND = 50, MAX_BODY 
 const ALLOW_LAN = process.env.KORA_ALLOW_PRIVATE_PEERS === "1";
 
 let cadena = fs.existsSync(DB) ? fs.readFileSync(DB, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l)) : [];
-let mempool = [], peers = new Set(), cacheEst = null;
+let mempool = [], peers = new Set(), cacheEst = null, rateMap = new Map();
 
 const hsh = x => crypto.createHash("sha256").update(String(x)).digest("hex");
 const txId = tx => hsh(`${CHAIN_ID}|TX|${tx.e}|${tx.r}|${tx.c}|${tx.f}|${tx.nonce}|${tx.sig}`);
@@ -98,6 +98,44 @@ function validar(cad) {
   return { chainId: CHAIN_ID, bloques: cad.length, prevHash: prev, target: "0x" + t.toString(16), dif: (Number((TBASE * 100n) / t) / 100).toFixed(2), bote: 0, emitidas: Number(em) / 1e8, saldos: sNum, saldosBig: sBig, nonces, mempool: [], peersCount: peers.size, work: work.toString(), cadena: txFlat.slice(-100) };
 }
 
+function validarBloqueNuevo(nb) {
+  const st = estado();
+  if (!RE_DIR.test(nb.r) || nb.i !== st.bloques + 1 || nb.prev !== st.prevHash) return null;
+  if (!Number.isSafeInteger(nb.nonce) || nb.nonce < 0 || !Array.isArray(nb.txs) || nb.txs.length > MAX_TXS) return null;
+  const ult = cadena.slice(-11).map(x => x.ts).sort((a, z) => a - z);
+  const med = ult.length ? ult[Math.floor(ult.length / 2)] : 0;
+  if (!Number.isInteger(nb.ts) || nb.ts <= med || nb.ts > Date.now() + 120000) return null;
+  if (nb.mrk !== merkle(nb.txs)) return null;
+  const s = { ...cacheEst.saldosBig }, nonces = { ...cacheEst.nonces }, vistos = new Set();
+  let fees = 0n;
+  for (const rawTx of nb.txs) {
+    const res = validarTxDetallada(rawTx, s, nonces);
+    if (!res.ok || vistos.has(res.ok.id)) return null;
+    const vt = res.ok; vistos.add(vt.id);
+    s[vt.e] -= (vt.c + vt.f); s[vt.r] = (s[vt.r] || 0n) + vt.c; nonces[vt.e] = vt.nonce + 1; fees += vt.f;
+  }
+  const hv = Math.floor(st.bloques / HALV), em = BigInt(Math.round(st.emitidas * 1e8));
+  let p = (hv >= 64 || em >= MAX) ? 0n : ((50n * UNIT) >> BigInt(hv)); if (em + p > MAX) p = MAX - em;
+  if (!RE_UINT.test(String(nb.c)) || BigInt(nb.c) !== p + fees) return null;
+  const h = hashBloque(nb.i, nb.prev, nb.mrk, nb.r, nb.c, nb.ts, nb.nonce);
+  let t = BigInt(st.target);
+  if (BigInt("0x" + h) > t || h !== nb.h) return null;
+  s[nb.r] = (s[nb.r] || 0n) + p + fees;
+  const newEm = em + p, newWork = BigInt(st.work) + MAX256 / (t + 1n);
+  const nextLen = st.bloques + 1;
+  if (nextLen >= EPOCH && nextLen % EPOCH === 0) {
+    const iniTs = cadena[nextLen - EPOCH].ts, finTs = nb.ts;
+    let r = BigInt(Math.max(60000, finTs - iniTs)), esp = BigInt(OBJ * (EPOCH - 1));
+    if (r < (esp * 500n) / 1000n) r = (esp * 500n) / 1000n;
+    if (r > (esp * 1527n) / 1000n) r = (esp * 1527n) / 1000n;
+    t = (t * r) / esp; if (t > TBASE) t = TBASE;
+  }
+  const sNum = {}, txFlat = [...st.cadena];
+  for (const k in s) sNum[k] = Number(s[k]) / 1e8;
+  txFlat.push({ i: nb.i, t: "M", r: nb.r, c: Number(nb.c) / 1e8, h: nb.h, mrk: nb.mrk });
+  nb.txs.forEach(tx => txFlat.push({ i: nb.i, t: "E", r: tx.r, c: Number(tx.c) / 1e8, h: tx.id, mrk: nb.mrk }));
+  return { chainId: CHAIN_ID, bloques: nextLen, prevHash: nb.h, target: "0x" + t.toString(16), dif: (Number((TBASE * 100n) / t) / 100).toFixed(2), bote: 0, emitidas: Number(newEm) / 1e8, saldos: sNum, saldosBig: s, nonces, mempool: [], peersCount: peers.size, work: newWork.toString(), cadena: txFlat.slice(-100) };
+}
 const reconciliar = () => {
   const c = new Set();
   cadena.slice(-50).forEach(b => b.txs.forEach(t => c.add(t.id)));
@@ -124,7 +162,7 @@ const estado = () => {
 const jsonRes = (r, code, obj) => { r.writeHead(code, { "Content-Type": "application/json" }); r.end(JSON.stringify(obj)); };
 const leerBody = (req, cb) => { let bd = "", len = 0; req.on("data", c => { len += c.length; if (len > MAX_BODY) return req.destroy(); bd += c; }); req.on("end", () => { try { cb(JSON.parse(bd)); } catch (e) { cb(null); } }); };
 
-const srv = http.createServer((q, r) => {
+const srv = http.createServer((q, r) => { const ip = q.socket.remoteAddress || "x"; const now = Date.now(); const rl = rateMap.get(ip) || { c: 0, t: now }; if (now - rl.t > 10000) { rl.c = 0; rl.t = now; } if (++rl.c > 120) { r.writeHead(429); return r.end("Rate limit"); } rateMap.set(ip, rl);
   r.setHeader("Access-Control-Allow-Origin", "*");
   if (q.method === "GET" && q.url === "/") { r.writeHead(200, { "Content-Type": "text/html;charset=utf-8" }); return r.end(fs.readFileSync("./index.html", "utf8")); }
   if (q.method === "GET" && q.url === "/bip39.json") return jsonRes(r, 200, require("bip39").wordlists.english);
@@ -154,7 +192,7 @@ const srv = http.createServer((q, r) => {
     const fees = txs.reduce((a, x) => a + (RE_UINT.test(String(x.f)) ? BigInt(x.f) : 0n), 0n);
     const cStr = (p + fees).toString(), h = hashBloque(idx, prev, mrk, b.r, cStr, b.ts, b.nonce);
     const nb = { i: idx, r: b.r, c: cStr, nonce: b.nonce, prev, mrk, txs, ts: b.ts, h };
-    const v = validar([...cadena, nb]);
+    const v = validarBloqueNuevo(nb);
     if (v) { cadena.push(nb); cacheEst = v; reconciliar(); appendBloque(nb); bc({ tipo: "HEAD", chainId: CHAIN_ID, bloques: v.bloques, work: v.work, tip: nb.h, peers: [...peers] }); return jsonRes(r, 200, { ok: true, bloque: { i: nb.i, c: Number(nb.c) / 1e8 } }); }
     return jsonRes(r, 400, { ok: false, code: "BLOCK_REJECTED" });
   });
