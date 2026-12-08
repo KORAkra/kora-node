@@ -1,7 +1,7 @@
 const crypto = require("crypto");
 const NODE = (process.env.KORA_NODE || "http://localhost:3000").replace(/\/$/, "");
 const DIR = process.argv[2] || process.env.KORA_MINER_ADDR || "";
-const CID = "KORA-MAINNET-V3", UNIT = 100000000n, MAX = 10500000n * UNIT;
+const CID = "KORA-MAINNET-V4", UNIT = 100000000n, MAX = 10500000n * UNIT;
 
 if (!/^KORA_[0-9A-F]{38}$/.test(DIR)) {
   console.error("Uso: node bin/miner.js KORA_TU_DIRECCION");
@@ -17,7 +17,8 @@ async function minar() {
     try {
       const st = await fetch(`${NODE}/api/estado`).then(r => r.json());
       const blq = st.bloques, idx = blq + 1, ts = Date.now(), txs = (st.mempool || []).slice(0, 200);
-      const prevH = st.raw && st.raw.length ? st.raw[st.raw.length - 1].h : "0".repeat(64);
+      const prevH = st.prevHash || "0".repeat(64);
+      
       const target = BigInt(st.target);
       const mrk = txs.length ? hsh(`${CID}|MRK|` + txs.map(txId).join("|")) : hsh(`${CID}|EMPTY`);
       const hv = Math.floor(blq / 105000), em = BigInt(Math.round((st.emitidas || 0) * 1e8));
