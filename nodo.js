@@ -3,8 +3,8 @@ process.on("uncaughtException", e => console.error("[GUARD]", e.message));
 process.on("unhandledRejection", e => console.error("[GUARD]", e));
 
 const CHAIN_ID = "KORA-MAINNET-V4", UNIT = 100000000n, MAX = 10500000n * UNIT, MIN_FEE = 1000n;
-const HALV = 105000, OBJ = 300000, DB = "./blocks.ndjson", PEERS_DB = "./peers.json";
-const TBASE = BigInt("0x00003fffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"), MAX256 = 1n << 256n;
+const HALV = 105000, EPOCH = 1008, OBJ = 300000, DB = "./blocks.ndjson", PEERS_DB = "./peers.json";
+const TBASE = BigInt("0x000000a600000000000000000000000000000000000000000000000000000000"), MAX256 = 1n << 256n;
 const RE_DIR = /^KORA_[0-9A-F]{38}$/, RE_HEX64 = /^[0-9a-f]{64}$/, RE_UINT = /^(0|[1-9]\d*)$/;
 const MAX_TXS = 200, MAX_POOL = 500, MAX_PEERS = 25, MAX_INBOUND = 50, MAX_BODY = 131072, MAX_WS = 16 * 1024 * 1024;
 const ALLOW_LAN = process.env.KORA_ALLOW_PRIVATE_PEERS === "1";
@@ -81,11 +81,11 @@ function validar(cad) {
     const h = hashBloque(b.i, prev, b.mrk, b.r, b.c, b.ts, b.nonce);
     if (BigInt("0x" + h) > t || h !== b.h) return null;
     s[b.r] = (s[b.r] || 0n) + p + fees; em += p; prev = b.h; work += MAX256 / (t + 1n); tm.push(b.ts);
-    if (tm.length >= 2) {
-      const v = tm.slice(Math.max(0, tm.length - 10)), n = v.length - 1;
-      let r = BigInt(Math.max(500, v[n] - v[0])), esp = BigInt(OBJ * n);
-      if (r < (esp * 85n) / 100n) r = (esp * 85n) / 100n;
-      if (r > (esp * 103n) / 100n) r = (esp * 103n) / 100n;
+    if (tm.length >= EPOCH && tm.length % EPOCH === 0) {
+      const ini = tm.length - EPOCH, fin = tm.length - 1;
+      let r = BigInt(Math.max(60000, tm[fin] - tm[ini])), esp = BigInt(OBJ * (EPOCH - 1));
+      if (r < (esp * 500n) / 1000n) r = (esp * 500n) / 1000n;
+      if (r > (esp * 1527n) / 1000n) r = (esp * 1527n) / 1000n;
       t = (t * r) / esp; if (t > TBASE) t = TBASE;
     }
   }
