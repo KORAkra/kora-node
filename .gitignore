@@ -1,0 +1,8 @@
+node_modules/
+blocks.ndjson
+blocks.ndjson.tmp
+cadena.json
+cadena.json.tmp
+peers.json
+backups/
+*.log
