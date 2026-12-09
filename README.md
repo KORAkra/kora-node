@@ -1,53 +1,49 @@
-# KORA (KRA) — Decentralized Layer 1 P2P Blockchain
+# KORA (KRA) — Decentralized Layer-1 Blockchain
 
-**KORA (KRA)** es una blockchain de Capa 1 descentralizada, ligera y de código abierto (`KORA-MAINNET-V4`) que cuenta con minería SHA-256 Proof-of-Work inclusiva (vía terminal o navegador), criptografía asimétrica **ECDSA P-256** y ajuste de dificultad reactivo bloque a bloque.
+**KORA** is an open-source, sovereign Layer-1 Proof-of-Work blockchain built in Node.js with zero centralized custody, native ECDSA P-256 cryptography, BIP-39 12-word wallets, Web Worker mining, and real-time P2P WebSocket synchronization.
 
-## Especificaciones Clave del Protocolo
+## Protocol Specifications (`KORA-MAINNET-V4`)
 
-| Parámetro | Valor |
+| Parameter | Value |
 | :--- | :--- |
-| **Nombre / Ticker** | **KORA (KRA)** |
-| **Chain ID** | `KORA-MAINNET-V4` |
-| **Suministro Máximo** | **10,500,000 KRA** |
-| **Recompensa Inicial de Bloque** | **50 KRA** |
-| **Tiempo de Bloque Objetivo** | **5 minutos** (`300,000 ms`) |
-| **Intervalo de Halving** | Cada **105,000 bloques** (~1 año) |
-| **Ajuste de Dificultad** | Objetivo dinámico bloque a bloque (`-15%` máx. / `+3%` máx.) |
-| **Tarifa de Transacción** | **0.5%** (mín. `0.00001 KRA`, directo al siguiente minero) |
-| **Monedero y Criptografía** | Frase semilla de 12 palabras + firmas digitales **ECDSA P-256** (direcciones `KORA_`) |
-| **Seguridad** | Hashing canónico SHA-256, `Median-Time-Past`, Merkle Root y sincronización P2P Gossip |
+| **Network ID** | `KORA-MAINNET-V4` |
+| **Consensus** | Proof-of-Work (`SHA-256`) |
+| **Max Supply** | `10,500,000 KRA` (`100,000,000` atomic units per KRA) |
+| **Block Time Target** | `5 minutes` (`300,000 ms`) |
+| **Initial Block Reward** | `50 KRA` |
+| **Halving Schedule** | Every `105,000 blocks` (~1 year) |
+| **Difficulty Adjustment** | Every `1,008 blocks` (~3.5 days, capped at `+2x` / `-34.5%`) |
+| **Wallet & Signatures** | `ECDSA P-256` (`IEEE P1363`) + `BIP-39` (2,048 English words) |
+| **Transaction Fee** | `0.5%` (minimum `0.00001 KRA`) |
 
-## Inicio Rápido (Ejecuta tu propio nodo)
+## Quick Start (PC, Linux, macOS, or Android Termux)
 
-### Requisitos
-- **Node.js** (v18 o superior) — compatible con **Windows, macOS, Linux y Android (Termux)**
+1. **Clone the repository and install dependencies:**
+   ```bash
+   git clone https://github.com
+   cd kora-node
+   npm install
+   ```
 
-### 1. Instalación y Lanzamiento
-```bash
-git clone https://github.com/KORAkra/kora-node.git
+2. **Start your full node:**
+   ```bash
+   node nodo.js
+   ```
 
-cd kora-node
-npm install
-node nodo.js
-```
+3. **Open your wallet & KoraScan in the browser:**
+   Visit `http://localhost:3000` to generate your 12-word BIP-39 seed phrase, copy your `KORA_...` address, and send P2P transactions.
 
-Abre **http://localhost:3000** en tu navegador para generar tu monedero de 12 palabras, copiar tu dirección `KORA_`, realizar transferencias P2P e inspeccionar bloques en **KoraScan**.
+4. **Start the high-speed terminal miner (optional):**
+   ```bash
+   node bin/miner.js YOUR_KORA_ADDRESS_HERE
+   ```
 
-### 2. Minería en Terminal a Alta Velocidad (Recomendado)
-Para minar a máxima velocidad de CPU sin restricciones en segundo plano:
-```bash
-node bin/miner.js KORA_TU_DIRECCION_AQUI
-```
-*(También puedes minar directamente desde la interfaz web en `http://localhost:3000`).*
+## Architecture & Security
 
-### 3. Configuración Opcional de Pares
-Para añadir pares personalizados o probar en una red Wi-Fi local (LAN):
-```bash
-KORA_ALLOW_PRIVATE_PEERS=1 node nodo.js ws://IP_LOCAL_DEL_PAR:3000
-```
+- **Append-Only Ledger (`blocks.ndjson`):** Atomic writes with automatic backup snapshots and `BigInt` precision.
+- **Anti-Spam & Fork Protection:** Incremental `O(1)` block validation, Median-Time-Past (`MTP`) timestamps, strict nonce ordering, per-IP rate limiting, and automatic orphan-transaction recovery during chain reorganizations.
+- **Zero-Custody Design:** Private keys are derived locally in the client and never leave the user's device.
 
-## Arquitectura y Licencia
-- **`nodo.js`**: Servidor de nodo P2P, validador `KORA-MAINNET-V4`, reconciliador de Mempool y sincronización WebSocket Gossip.
-- **`bin/miner.js`**: Minero SHA-256 Proof-of-Work para Node.js con telemetría de hashrate (`H/s`).
-- **`index.html`**: Monedero web no custodio, minero en navegador y explorador **KoraScan**.
-- **Licencia**: Bajo **MIT License** (consulta [LICENSE](LICENSE) para más detalles).
+## Disclaimer
+
+KORA is an experimental open-source software protocol. Users are solely responsible for securing their 12-word recovery phrases.
