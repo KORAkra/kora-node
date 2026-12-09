@@ -10,7 +10,7 @@ const MAX_TXS = 200, MAX_POOL = 500, MAX_PEERS = 25, MAX_INBOUND = 50, MAX_BODY 
 const ALLOW_LAN = process.env.KORA_ALLOW_PRIVATE_PEERS === "1";
 
 let cadena = fs.existsSync(DB) ? fs.readFileSync(DB, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l)) : [];
-let mempool = [], peers = new Set(), cacheEst = null, rateMap = new Map();
+let mempool = [], peers = new Set(), cacheEst = null, rateMap = new Map(), ipWs = new Map();
 
 const hsh = x => crypto.createHash("sha256").update(String(x)).digest("hex");
 const txId = tx => hsh(`${CHAIN_ID}|TX|${tx.e}|${tx.r}|${tx.c}|${tx.f}|${tx.nonce}|${tx.sig}`);
@@ -161,11 +161,11 @@ function syncRemoto(d, ws) {
   if (d.tipo === "TX" && d.tx) { if (mempool.length >= MAX_POOL || mempool.some(x => x.id === d.tx.id)) return; const pend = mempool.filter(x => x.e === d.tx.e); if (pend.length >= 10) return; const sTemp = { ...cacheEst.saldosBig }, nTemp = { ...cacheEst.nonces }; pend.forEach(p => { sTemp[p.e] = (sTemp[p.e] || 0n) - (BigInt(p.c) + BigInt(p.f)); nTemp[p.e] = p.nonce + 1; }); const res = validarTxDetallada(d.tx, sTemp, nTemp); if (res.ok) { const vt = res.ok, clean = { id: vt.id, e: vt.e, pub: vt.pub, r: vt.r, c: vt.c.toString(), f: vt.f.toString(), nonce: vt.nonce, sig: vt.sig }; mempool.push(clean); bc({ tipo: "TX", chainId: CHAIN_ID, tx: clean }); } }
   if (d.tipo === "HEAD" && RE_UINT.test(String(d.work)) && BigInt(d.work) > BigInt(st.work)) { const desde = Math.max(1, cadena.length - 10); if (ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: desde })); }
   if (d.tipo === "GET_BLOCKS" && Number.isInteger(d.from) && d.from >= 1) { const lote = cadena.slice(d.from - 1, d.from - 1 + 250); if (ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: "BLOCKS", chainId: CHAIN_ID, from: d.from, blocks: lote, total: cadena.length })); }
-  if (d.tipo === "BLOCKS" && Array.isArray(d.blocks) && d.blocks.length && Number.isInteger(d.from)) {
+  if (d.tipo === "BLOCKS" && Array.isArray(d.blocks) && d.blocks.length && d.blocks.length <= 250 && Number.isInteger(d.from)) {
     const base = cadena.slice(0, d.from - 1), huerfanos = cadena.slice(d.from - 1), candidata = [...base, ...d.blocks], esAppend = d.from === cadena.length + 1 && d.blocks.length === 1;
     const v = esAppend ? validarBloqueNuevo(d.blocks[0]) : validar(candidata);
     if (v && BigInt(v.work) > BigInt(st.work)) { if (ws) ws._reorgTries = 0; const idsNuevos = new Set(d.blocks.flatMap(b => b.txs.map(t => t.id))); huerfanos.forEach(b => b.txs.forEach(t => { if (!idsNuevos.has(t.id) && !mempool.some(m => m.id === t.id) && mempool.length < MAX_POOL) mempool.push(t); })); cadena = candidata; cacheEst = v; reconciliar(); if (esAppend) appendBloque(d.blocks[0]); else reescribirDB(); if (cadena.length < (d.total || 0) && ws && ws.readyState === 1) ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: cadena.length + 1 })); else bc({ tipo: "HEAD", chainId: CHAIN_ID, bloques: v.bloques, work: v.work, tip: v.prevHash, peers: [...peers] }); }
-    else if (!v && d.from > 1 && ws && ws.readyState === 1 && (ws._reorgTries = (ws._reorgTries || 0) + 1) <= 10) { ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: Math.max(1, d.from - 50) })); }
+    else if (!v && d.from === 1 && ws) { try { ws.close(1008, "Invalid chain"); } catch (e) {} } else if (!v && d.from > 1 && ws && ws.readyState === 1 && (ws._reorgTries = (ws._reorgTries || 0) + 1) <= 10) { ws.send(JSON.stringify({ tipo: "GET_BLOCKS", chainId: CHAIN_ID, from: Math.max(1, d.from - 50) })); }
   }
 }
 function conectarPeer(u, f = false) { if (!u || peers.has(u) || (!f && !peerSeguro(u))) return; peers.add(u); guardarPeers(); let intentos = 0; const c = () => { const p = new WS(u, { maxPayload: MAX_WS }); p.on("open", () => { intentos = 0; const st = estado(); p.send(JSON.stringify({ tipo: "HEAD", chainId: CHAIN_ID, bloques: st.bloques, work: st.work, tip: st.prevHash, peers: [...peers] })); }); p.on("message", m => { try { syncRemoto(JSON.parse(m), p); } catch (e) {} }); p.on("close", () => { if (intentos++ < 20) setTimeout(c, Math.min(30000, 3000 * intentos)); }); p.on("error", () => {}); }; c(); }
