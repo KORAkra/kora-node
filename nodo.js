@@ -22,11 +22,46 @@ function appendBloque(nb) {
   try {
     const bdir = process.env.KORA_BACKUP_DIR || path.join(__dirname, "backups");
     fs.mkdirSync(bdir, { recursive: true });
-    fs.appendFileSync(path.join(bdir, "blocks_v4_respaldo.ndjson"), JSON.stringify(nb) + "\n");
+    fs.appendFileSync(path.join(bdir, "blocks_v4_respaldo.ndjson"), JSON.stringify(nb) + "\n"); pushNodeToSupabase();
   } catch (e) {}
 }
 
-function reescribirDB() {
+
+const SB_URL = String(process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+const SB_KEY = String(process.env.SUPABASE_KEY || "").trim();
+let sbNodeTimer = null;
+function sbNodeHeaders() {
+  return { "apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates" };
+}
+function pushNodeToSupabase() {
+  if (!SB_URL || !SB_KEY) return;
+  clearTimeout(sbNodeTimer);
+  sbNodeTimer = setTimeout(() => {
+    try {
+      fetch(SB_URL + "/rest/v1/kora_store", {
+        method: "POST",
+        headers: sbNodeHeaders(),
+        body: JSON.stringify([{ id: "kora_node", data: cadena, updated_at: new Date().toISOString() }])
+      }).catch(() => {});
+    } catch (e) {}
+  }, 1500);
+}
+async function pullNodeFromSupabase() {
+  if (!SB_URL || !SB_KEY) return;
+  try {
+    const r = await fetch(SB_URL + "/rest/v1/kora_store?id=eq.kora_node&select=data", { headers: sbNodeHeaders() });
+    const rows = await r.json();
+    if (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].data) && rows[0].data.length > cadena.length) {
+      fs.writeFileSync(DB, rows[0].data.map(b => JSON.stringify(b)).join("\n") + "\n");
+      console.log("SUPABASE NODE SYNCED ✔ (" + rows[0].data.length + " blocks)");
+    } else if (cadena.length > 0) {
+      pushNodeToSupabase();
+      console.log("SUPABASE NODE SEEDED ✔ (" + cadena.length + " blocks)");
+    }
+  } catch (e) { console.log("SUPABASE NODE ERR:", e.message); }
+}
+
+function reescribirDB() { pushNodeToSupabase();
   const tmp = DB + ".tmp";
   fs.writeFileSync(tmp, cadena.map(b => JSON.stringify(b)).join("\n") + (cadena.length ? "\n" : ""));
   fs.renameSync(tmp, DB);
