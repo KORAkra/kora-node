@@ -6,7 +6,7 @@ const CHAIN_ID = "KORA-MAINNET-V4", UNIT = 100000000n, MAX = 10500000n * UNIT, M
 const HALV = 105000, EPOCH = 1008, OBJ = 300000, DB = "./blocks.ndjson", PEERS_DB = "./peers.json";
 const TBASE = BigInt("0x000000a600000000000000000000000000000000000000000000000000000000"), MAX256 = 1n << 256n;
 const RE_DIR = /^KORA_[0-9A-F]{38}$/, RE_HEX64 = /^[0-9a-f]{64}$/, RE_UINT = /^(0|[1-9]\d*)$/;
-const MAX_TXS = 200, MAX_POOL = 500, MAX_PEERS = 25, MAX_INBOUND = 50, MAX_BODY = 524288, MAX_WS = 16 * 1024 * 1024;
+const MAX_TXS = 2000, MAX_POOL = 5000, MAX_PEERS = 25, MAX_INBOUND = 50, MAX_BODY = 2097152, MAX_WS = 16 * 1024 * 1024;
 const ALLOW_LAN = process.env.KORA_ALLOW_PRIVATE_PEERS === "1";
 
 let cadena = fs.existsSync(DB) ? fs.readFileSync(DB, "utf8").split("\n").filter(Boolean).map(l => JSON.parse(l)) : [];
@@ -92,7 +92,7 @@ function validar(cad) {
   const sNum = {}, sBig = {}, txFlat = [];
   for (const k in s) { sBig[k] = s[k]; sNum[k] = Number(s[k]) / 1e8; }
   cad.slice(-100).forEach(b => {
-    txFlat.push({ i: b.i, t: "M", r: b.r, c: Number(b.c) / 1e8, h: b.h, mrk: b.mrk, ts: b.ts });
+    txFlat.push({ i: b.i, t: "M", r: b.r, c: Number(String(b.c || 0)) / 1e8, h: b.h, mrk: b.mrk, ts: b.ts });
     b.txs.forEach(tx => txFlat.push({ i: b.i, t: "E", e: tx.e, r: tx.r, c: Number(tx.c) / 1e8, h: tx.id, mrk: b.mrk, ts: b.ts }));
   });
   return { chainId: CHAIN_ID, bloques: cad.length, prevHash: prev, target: "0x" + t.toString(16), dif: (Number((TBASE * 100n) / t) / 100).toFixed(2), bote: 0, emitidas: Number(em) / 1e8, emitidasBig: em, saldos: sNum, saldosBig: sBig, nonces, mempool: [], peersCount: peers.size, work: work.toString(), cadena: txFlat.slice(-100) };
@@ -147,6 +147,7 @@ const srv = http.createServer((q, r) => {
   if (q.method === "GET" && q.url === "/bip39.json") return jsonRes(r, 200, require("bip39").wordlists.english);
   if (q.method === "GET" && q.url === "/health") return jsonRes(r, 200, { ok: true, chainId: CHAIN_ID, bloques: estado().bloques, peers: peers.size, mempool: mempool.length });
   if (q.method === "GET" && q.url === "/api/peers") return jsonRes(r, 200, { count: peers.size, peers: [...peers] });
+  if (q.method === "GET" && q.url.startsWith("/api/bloques")) { const u = new URL(q.url, "http://x"); const bef = Number(u.searchParams.get("before") || cadena.length); const lim = Math.min(200, Math.max(1, Number(u.searchParams.get("limit") || 100))); const end = Math.max(0, Math.min(cadena.length, bef)); const start = Math.max(0, end - lim); const list = cadena.slice(start, end).reverse().map(b => ({ i: b.i, t: "M", r: b.r, c: Number(b.c) / 1e8, h: b.h, mrk: b.mrk, ts: b.ts })); return jsonRes(r, 200, { ok: true, list, hasMore: start > 0, nextBefore: start }); }
   if (q.method === "GET" && q.url === "/api/estado") return jsonRes(r, 200, estado());
   if (q.method === "POST" && q.url === "/api/tx") return leerBody(q, tx => { estado(); if (!tx) return jsonRes(r, 400, { ok: false, code: "BAD_JSON" }); if (mempool.length >= MAX_POOL) return jsonRes(r, 400, { ok: false, code: "MEMPOOL_FULL" }); const pend = mempool.filter(x => x.e === tx.e); if (pend.length >= 10) return jsonRes(r, 400, { ok: false, code: "MAX_PENDING_TX" }); const sTemp = { ...cacheEst.saldosBig }, nTemp = { ...cacheEst.nonces }; pend.forEach(p => { sTemp[p.e] = (sTemp[p.e] || 0n) - (BigInt(p.c) + BigInt(p.f)); nTemp[p.e] = p.nonce + 1; }); const res = validarTxDetallada(tx, sTemp, nTemp); if (!res.ok) return jsonRes(r, 400, { ok: false, code: res.err }); const vt = res.ok, clean = { id: vt.id, e: vt.e, pub: vt.pub, r: vt.r, c: vt.c.toString(), f: vt.f.toString(), nonce: vt.nonce, sig: vt.sig }; mempool.push(clean); bc({ tipo: "TX", chainId: CHAIN_ID, tx: clean }); return jsonRes(r, 200, { ok: true, id: clean.id }); });
   if (q.method === "POST" && q.url === "/api/bloque") return leerBody(q, b => { if (!b || !RE_DIR.test(b.r) || !Number.isInteger(b.ts)) return jsonRes(r, 400, { ok: false, code: "INVALID_BLOCK_FIELDS" }); const st = estado(), idx = st.bloques + 1, prev = st.prevHash, txs = Array.isArray(b.txs) ? b.txs.slice(0, MAX_TXS) : [], mrk = merkle(txs), hv = Math.floor(st.bloques / HALV), em = cacheEst.emitidasBig || 0n; let p = (hv >= 64 || em >= MAX) ? 0n : ((50n * UNIT) >> BigInt(hv)); if (em + p > MAX) p = MAX - em; const fees = txs.reduce((a, x) => a + (RE_UINT.test(String(x.f)) ? BigInt(x.f) : 0n), 0n), cStr = (p + fees).toString(), h = hashBloque(idx, prev, mrk, b.r, cStr, b.ts, b.nonce), nb = { i: idx, r: b.r, c: cStr, nonce: b.nonce, prev, mrk, txs, ts: b.ts, h }, v = validarBloqueNuevo(nb); if (v) { cadena.push(nb); cacheEst = v; reconciliar(); appendBloque(nb); bc({ tipo: "HEAD", chainId: CHAIN_ID, bloques: v.bloques, work: v.work, tip: nb.h, peers: [...peers] }); return jsonRes(r, 200, { ok: true, bloque: { i: nb.i, c: Number(nb.c) / 1e8 } }); } return jsonRes(r, 400, { ok: false, code: "BLOCK_REJECTED" }); });

@@ -82,11 +82,51 @@ input{width:100%;background:#04070e;border:1px solid #162238;color:#fff;padding:
 
 <div class="card">
   <div class="lbl"><span>KoraScan — Ledger Explorer</span><span>Tap item to inspect</span></div>
-  <div class="scan-list" id="scanBox"></div>
+  <div class="scan-list" id="scanBox"></div><button id="btnLoadMore" class="btn-s" style="width:100%;margin-top:8px;display:block" onclick="cargarMasBloques()">⬇ Load More (100 older blocks)</button>
 </div>
 
 <div class="modal" id="modalKora"><div class="mbox"><h3 id="mTit" style="margin-bottom:8px;font-size:15px"></h3><div id="mBody"></div><div class="row" id="mBtns" style="margin-top:12px"></div></div></div>
 <script>
+let extraBlocks=[],oldestLoaded=null,hasMoreBlocks=true,lastLiveList=[];
+async function cargarMasBloques(){
+  const b=document.getElementById("btnLoadMore");
+  if(!b)return;
+  if(oldestLoaded===null){
+    const tags=[...document.querySelectorAll("#scanBox .tag-m")].map(el=>Number(String(el.textContent).replace(/[^0-9]/g,""))).filter(n=>n>0);
+    oldestLoaded=tags.length?Math.max(0,Math.min(...tags)-1):0;
+  }
+  if(oldestLoaded<=0){b.style.display="none";return;}
+  b.disabled=true;b.innerText="Loading...";
+  try{
+    const r=await fetch("/api/bloques?before="+oldestLoaded+"&limit=100").then(x=>x.json());
+    if(r&&r.ok&&Array.isArray(r.list)){
+      const seen=new Set(extraBlocks.map(x=>x.i+"_"+x.t));
+      for(const item of r.list){const k=item.i+"_"+item.t;if(!seen.has(k)){extraBlocks.push(item);seen.add(k);}}
+      oldestLoaded=r.nextBefore;hasMoreBlocks=r.hasMore;renderScanList();
+    }
+  }catch(e){}
+  b.disabled=false;b.innerText="⬇ Load More (100 older blocks)";
+}
+function renderScanList(){
+  const box=document.getElementById("scanBox");if(!box)return;box.textContent="";
+  const seen=new Set(),merged=[];
+  for(const x of [...lastLiveList,...extraBlocks]){const k=x.i+"_"+x.t;if(!seen.has(k)){seen.add(k);merged.push(x);}}
+  merged.forEach(x=>{
+    const it=document.createElement("div");it.className="scan-item";it.onclick=()=>verDetalle(x.i,x.t,x.r,x.c,x.h,x.mrk,x.ts);
+    const top=document.createElement("div");top.className="scan-top";
+    const left=document.createElement("div");
+    const tag=document.createElement("span");tag.className=x.t==="M"?"tag-m":"tag-e";tag.textContent=x.t==="M"?"BLOCK #"+x.i:"TX #"+x.i;
+    const rec=document.createElement("span");rec.style.cssText="font-family:monospace;color:#e2e8f0;margin-left:6px";rec.textContent=String(x.r).slice(0,14)+"...";
+    left.append(tag,rec);
+    const amt=document.createElement("b");amt.style.color="#00ff9d";amt.textContent="+"+Number(x.c).toFixed(4)+" KRA";
+    top.append(left,amt);
+    const sub=document.createElement("div");sub.className="scan-sub";const tStr=fmtTs(x.ts);sub.textContent="Hash: "+String(x.h).slice(0,22)+"..."+(tStr?" • 🕒 "+tStr:"");
+    it.append(top,sub);box.appendChild(it);
+  });
+  const btn=document.getElementById("btnLoadMore");
+  if(btn)btn.style.display=(hasMoreBlocks&&(oldestLoaded===null||oldestLoaded>0))?"block":"none";
+}
+
 const CID="KORA-MAINNET-V4",UNIT=100000000n,MAX=10500000n*UNIT;
 let BIP_W=[],semilla=localStorage.getItem("kora_seed")||"",dir="",pub="",privKey=null;
 let blq=0,prevH="0".repeat(64),target=BigInt("0x000000a600000000000000000000000000000000000000000000000000000000");
@@ -126,7 +166,8 @@ const copiarDir=()=>{navigator.clipboard?.writeText(dir);abrirModal("✔ ADDRESS
 const verSemilla=()=>{navigator.clipboard?.writeText(semilla).catch(()=>{});abrirModal("🔑 SECRET SEED PHRASE (12 WORDS COPIED)","<div class='addr' style='color:#00ff9d'>"+semilla+"</div><div class='note'>Write these 12 BIP-39 words down offline.</div>","<button class='btn-m' onclick='cerrarModal()'>DONE</button>")};
 function importarSemilla(){abrirModal("📥 RESTORE WALLET","<input id='impSeed' placeholder='Enter your 12 BIP-39 words'>","<button class='btn-s' onclick='cerrarModal()'>CANCEL</button><button class='btn-m' onclick='ejecutarImport()'>RESTORE</button>")}
 async function ejecutarImport(){const v=document.getElementById("impSeed").value.trim().toLowerCase().replace(/\s+/g," ");if(v.split(" ").length<12)return alert("Enter 12 words");semilla=v;localStorage.setItem("kora_seed",semilla);await cargarCartera(semilla);cerrarModal();sync(await fetch("/api/estado").then(r=>r.json()))}
-function verDetalle(i,t,r,c,h,mrk){abrirModal(t==="M"?"📦 BLOCK #"+i+" PROOF":"💸 TX IN BLOCK #"+i,"<div class='note'>Recipient</div><div class='addr'>"+r+"</div><div class='note'>Amount</div><div class='addr' style='color:#00ff9d'>+"+Number(c).toFixed(8)+" KRA</div><div class='note'>SHA-256 Hash</div><div class='addr'>"+h+"</div><div class='note'>Merkle Root</div><div class='addr'>"+mrk+"</div>","<button class='btn-m' onclick='cerrarModal()'>CLOSE</button>")}
+function fmtTs(ts){if(!ts)return"";const d=new Date(Number(ts));return isNaN(d.getTime())?"":d.toLocaleString([],{year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"});}
+function verDetalle(i,t,r,c,h,mrk,ts){abrirModal(t==="M"?"📦 BLOCK #"+i+" PROOF":"💸 TX IN BLOCK #"+i,"<div class='note'>Recipient</div><div class='addr'>"+r+"</div><div class='note'>Amount</div><div class='addr' style='color:#00ff9d'>+"+Number(c).toFixed(8)+" KRA</div><div class='note'>SHA-256 Hash</div><div class='addr'>"+h+"</div><div class='note'>Merkle Root</div><div class='addr'>"+mrk+"</div>","<button class='btn-m' onclick='cerrarModal()'>CLOSE</button>")}
 
 function sync(s){
   if(!s)return;blq=s.bloques||0;prevH=s.prevHash||"0".repeat(64);if(s.target)target=BigInt(s.target);
@@ -140,7 +181,7 @@ function sync(s){
   const emNum=Number(BigInt(emRaw))/1e8,pct=Math.min(100,(emNum/10500000)*100);
   document.getElementById("supBar").style.width=pct.toFixed(4)+"%";
   document.getElementById("supTxt").innerText=`Emitted: ${emNum.toLocaleString()} / 10,500,000 KRA (${pct.toFixed(4)}%)`;
-  const box=document.getElementById("scanBox");box.textContent="";const list=(s.cadena||[]).slice().reverse();if(!list.length){const n=document.createElement("div");n.className="note";n.textContent="Waiting for genesis block...";box.appendChild(n)}else{list.forEach(x=>{const it=document.createElement("div");it.className="scan-item";it.onclick=()=>verDetalle(x.i,x.t,x.r,x.c,x.h,x.mrk);const top=document.createElement("div");top.className="scan-top";const left=document.createElement("div");const tag=document.createElement("span");tag.className=x.t==="M"?"tag-m":"tag-e";tag.textContent=x.t==="M"?"BLOCK #"+x.i:"TX #"+x.i;const rec=document.createElement("span");rec.style.cssText="font-family:monospace;color:#e2e8f0;margin-left:6px";rec.textContent=String(x.r).slice(0,14)+"...";left.append(tag,rec);const amt=document.createElement("b");amt.style.color="#00ff9d";amt.textContent="+"+Number(x.c).toFixed(4)+" KRA";top.append(left,amt);const sub=document.createElement("div");sub.className="scan-sub";sub.textContent="Hash: "+String(x.h).slice(0,32)+"...";it.append(top,sub);box.appendChild(it)})}
+  const box=document.getElementById("scanBox");box.textContent="";const list=(s.cadena||[]).slice().reverse();if(!list.length){const n=document.createElement("div");n.className="note";n.textContent="Waiting for genesis block...";box.appendChild(n)}else{list.forEach(x=>{const it=document.createElement("div");it.className="scan-item";it.onclick=()=>verDetalle(x.i,x.t,x.r,x.c,x.h,x.mrk,x.ts);const top=document.createElement("div");top.className="scan-top";const left=document.createElement("div");const tag=document.createElement("span");tag.className=x.t==="M"?"tag-m":"tag-e";tag.textContent=x.t==="M"?"BLOCK #"+x.i:"TX #"+x.i;const rec=document.createElement("span");rec.style.cssText="font-family:monospace;color:#e2e8f0;margin-left:6px";rec.textContent=String(x.r).slice(0,14)+"...";left.append(tag,rec);const amt=document.createElement("b");amt.style.color="#00ff9d";amt.textContent="+"+Number(x.c).toFixed(4)+" KRA";top.append(left,amt);const sub=document.createElement("div");sub.className="scan-sub";const tStr=fmtTs(x.ts);sub.textContent="Hash: "+String(x.h).slice(0,22)+"..."+(tStr?" • 🕒 "+tStr:"");it.append(top,sub);box.appendChild(it)})}
 }
 
 async function enviar(){
