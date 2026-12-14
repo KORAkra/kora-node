@@ -1,30 +1,43 @@
-KORA Hub — Non-Custodial P2P Escrow & Layer-1 Factory
+KORA Layer-1 Blockchain (kora-node)
 
-A decentralized peer-to-peer exchange interface and custom Layer-1 blockchain generator built in zero-dependency Node.js for the KORA ecosystem.
+A lightweight, zero-dependency Proof-of-Work Layer-1 blockchain built in pure Node.js. Designed to run and mine smoothly across desktop servers and mobile environments (Android/Termux), featuring native ECDSA P-256 cryptography, P2P gossip networking, and an integrated block explorer (KoraScan).
 
 Key Features
 
-• Multi-Chain P2P Escrow: Trustless KRA swaps verified directly against live public RPCs and block explorers for Bitcoin (BTC), Ethereum (ETH), Solana (SOL), BNB Smart Chain (BNB), and USDT (TRC-20) with strict recipient/amount verification and transaction-hash replay protection.
-• Cryptographic Account Ownership: Account unlocking, escrow actions, and KRA withdrawals require a valid ECDSA P-256 signature verified against the user's public key.
-• Automated On-Chain Settlement: Verified KRA withdrawals are automatically signed and broadcast directly to the KORA Layer-1 network.
-• 1-Click Layer-1 Factory: Generate and download a standalone, ready-to-run custom PoW Layer-1 blockchain node configured with your own genesis supply, block reward, and network parameters.
-• Persistent State: Supports automatic state backup via Supabase REST API (SUPABASE_URL / SUPABASE_KEY) in addition to local JSON storage.
+• Proof-of-Work Consensus: SHA-256 PoW with dynamic difficulty adjustment (~5-minute target block time) and strict chain-weight reorganization rules.
+• Native Cryptography: Zero-dependency ECDSA prime256v1 (P-256) digital signatures and deterministic 12-word BIP-39 / hex wallet generation.
+• High-Throughput Blocks: Supports up to 2,000 transactions per block (5,000 mempool capacity) with paginated explorer history (Load More) and exact block/transaction timestamps.
+• Peer-to-Peer Sync: Automatic peer discovery (MAX_PEERS = 25), block propagation, and chain synchronization across public and local nodes.
+• Optional Cloud Persistence: Built-in REST synchronization support for Supabase/PostgreSQL (SUPABASE_URL / SUPABASE_KEY) alongside local NDJSON storage.
 
-Self-Host Your Own Hub
+Quick Start (Run a Full Node)
 
-Requirements: Node.js v18+ (zero external dependencies).
+Requirements: Node.js v18+ (no npm install required).
 bash
-git clone https://github.com/KORAkra/kora-hub.git
-cd kora-hub
-node server.js
+git clone https://github.com/KORAkra/kora-node.git
+cd kora-node
+node nodo.js
 Usa el código con precaución.
-Open http://localhost:3001 in your browser.
+Once running, open http://localhost:3000 in your browser to access the web wallet, send transactions, and inspect blocks on KoraScan.
 
-Environment Variables (Production)
+Connect to a Seed Node (Optional)
 
-Configure these variables in your hosting environment (e.g., Render, Railway, VPS):
-• PORT — HTTP server port (default: 3001).
-• KORA_NODE_URL — URL of your connected KORA Layer-1 node (e.g., https://kora-node.onrender.com).
-• TREASURY_PRIV_KEY — 12-word mnemonic or private key for the hot escrow settlement wallet.
-• SUPABASE_URL (Optional) — Supabase project URL for persistent database backups.
-• SUPABASE_KEY (Optional) — Supabase service_role secret key.
+To sync directly with an existing public node on startup:
+bash
+SEED_NODE=https://kora-node.onrender.com node nodo.js
+Usa el código con precaución.
+
+Run the CLI Miner
+
+Open a second terminal inside the kora-node directory and run:
+bash
+node bin/miner.js
+Usa el código con precaución.
+Follow the prompt to enter your KORA_... mining reward address.
+
+Public API Endpoints
+
+• GET /api/estado — Returns current chain height, mempool count, peer list, and the latest 100 blocks/transactions.
+• GET /api/bloques?before=<height>&limit=100 — Paginated historical block lookup.
+• GET /api/saldo/<address> — Returns confirmed balance and account nonce for a KORA_... address.
+• POST /api/tx — Broadcasts a signed ECDSA P-256 transaction to the mempool.
