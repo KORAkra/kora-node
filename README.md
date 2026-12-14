@@ -1,31 +1,30 @@
-# KORA (KRA) — Decentralized Layer-1 Blockchain
+KORA Hub — Non-Custodial P2P Escrow & Layer-1 Factory
 
-**KORA** es una cadena de bloques Layer-1 de código abierto basada en Proof-of-Work, desarrollada en Node.js, que ofrece criptografía nativa ECDSA P-256, carteras BIP-39 de 12 palabras, minería con Web Workers y sincronización P2P por WebSockets en tiempo real.
+A decentralized peer-to-peer exchange interface and custom Layer-1 blockchain generator built in zero-dependency Node.js for the KORA ecosystem.
 
-## Especificaciones del Protocolo (`KORA-MAINNET-V4`)
+Key Features
 
-* **Consensus:** Proof-of-Work (`SHA-256`)
-* **Suministro Máximo:** `10,500,000 KRA` (unidades atómicas)
-* **Tiempo de Bloque:** `5 minutos` (recompensa inicial de `50 KRA`)
-* **Seguridad y Criptografía:** `ECDSA P-256` con frases semilla `BIP-39` (2048 palabras en inglés)
-* **Comisión por Transacción:** `0.5%` (mínimo `0.00001 KRA`)
+• Multi-Chain P2P Escrow: Trustless KRA swaps verified directly against live public RPCs and block explorers for Bitcoin (BTC), Ethereum (ETH), Solana (SOL), BNB Smart Chain (BNB), and USDT (TRC-20) with strict recipient/amount verification and transaction-hash replay protection.
+• Cryptographic Account Ownership: Account unlocking, escrow actions, and KRA withdrawals require a valid ECDSA P-256 signature verified against the user's public key.
+• Automated On-Chain Settlement: Verified KRA withdrawals are automatically signed and broadcast directly to the KORA Layer-1 network.
+• 1-Click Layer-1 Factory: Generate and download a standalone, ready-to-run custom PoW Layer-1 blockchain node configured with your own genesis supply, block reward, and network parameters.
+• Persistent State: Supports automatic state backup via Supabase REST API (SUPABASE_URL / SUPABASE_KEY) in addition to local JSON storage.
 
-## Inicio Rápido
+Self-Host Your Own Hub
 
-1. **Clonar e instalar dependencias:**
-   ```bash
-   git clone https://github.com
-   cd kora-node
-   npm install
-   ```
-2. **Iniciar el nodo:**
-   ```bash
-   node nodo.js
-   ```
-3. **Acceder a la interfaz:** Entra a `http://localhost:3000` para generar tu cartera y gestionar transacciones.
-4. **Minar (opcional):**
-   ```bash
-   node bin/miner.js TU_DIRECCION_KORA
-   ```
+Requirements: Node.js v18+ (zero external dependencies).
+bash
+git clone https://github.com/KORAkra/kora-hub.git
+cd kora-hub
+node server.js
+Usa el código con precaución.
+Open http://localhost:3001 in your browser.
 
-*Nota: Para ver el código completo de la arquitectura, el sistema de protección contra spam y los avisos legales, puedes consultar el repositorio oficial en [GitHub](https://github.com).*
+Environment Variables (Production)
+
+Configure these variables in your hosting environment (e.g., Render, Railway, VPS):
+• PORT — HTTP server port (default: 3001).
+• KORA_NODE_URL — URL of your connected KORA Layer-1 node (e.g., https://kora-node.onrender.com).
+• TREASURY_PRIV_KEY — 12-word mnemonic or private key for the hot escrow settlement wallet.
+• SUPABASE_URL (Optional) — Supabase project URL for persistent database backups.
+• SUPABASE_KEY (Optional) — Supabase service_role secret key.
