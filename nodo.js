@@ -52,7 +52,7 @@ async function pullNodeFromSupabase() {
     const r = await fetch(SB_URL + "/rest/v1/kora_store?id=eq.kora_node&select=data", { headers: sbNodeHeaders() });
     const rows = await r.json();
     if (Array.isArray(rows) && rows[0] && Array.isArray(rows[0].data) && rows[0].data.length > cadena.length) {
-      fs.writeFileSync(DB, rows[0].data.map(b => JSON.stringify(b)).join("\n") + "\n");
+      fs.writeFileSync(DB, rows[0].data.map(b => JSON.stringify(b)).join("\n") + "\n"); cadena = rows[0].data; cacheEst = null;
       console.log("SUPABASE NODE SYNCED ✔ (" + rows[0].data.length + " blocks)");
     } else if (cadena.length > 0) {
       pushNodeToSupabase();
