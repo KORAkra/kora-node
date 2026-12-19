@@ -210,3 +210,5 @@ const savedPeers = fs.existsSync(PEERS_DB) ? JSON.parse(fs.readFileSync(PEERS_DB
 ["wss://kora-node." + "onrender." + "com", ...savedPeers, ...envPeers, ...process.argv.slice(2)].forEach(u => conectarPeer(u, true));
 process.on("SIGINT", () => { reescribirDB(); process.exit(0); }); process.on("SIGTERM", () => { reescribirDB(); process.exit(0); });
 srv.listen(process.env.PORT || 3000, "0.0.0.0", () => console.log("KORA v4.0 LAYER-1 PRODUCTION NODE ACTIVE"));
+
+pullNodeFromSupabase();
